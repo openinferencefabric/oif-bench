@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oif-bench</title>
+<meta name="claude:search" content="Documentation page for oif-bench, an open-source benchmark suite that measures what a GPU can do with a large language model: throughput, power draw and task quality, across precision formats like NVFP4, MXFP4 and FP8. Explains the problem of benchmarks that report well-formed but indefensible numbers, compares the suite against MLPerf, AIPerf, GuideLLM, vLLM bench serve and lm-eval, and shows a quickstart. Reads like a technical report or engineering README.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a single measured column of a technical report; data escapes to full width in bordered panels. */
+:root{
+  --paper:#eef2f3; --surface:#ffffff; --surface-2:#f7fafa;
+  --ink:#0e1619; --ink-2:#44555d; --ink-3:#73858d;
+  --line:#d4dee2; --line-2:#bccad0;
+  --accent:#0d6c77;
+  --s1:#0d6c77; --s2:#9d5600;
+  --ok:#1a6b3c; --warn:#8a5700; --stop:#9e2b2b;
+  --ok-bg:#e4f2e9; --warn-bg:#f8eedb; --stop-bg:#f7e4e4;
+  --display:"Newsreader",Georgia,"Times New Roman",serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0c1215; --surface:#131c20; --surface-2:#172227;
+    --ink:#e7eef1; --ink-2:#a6b7bf; --ink-3:#798a93;
+    --line:#253238; --line-2:#334249;
+    --accent:#4ec3d2;
+    --s1:#4ec3d2; --s2:#e09a4a;
+    --ok:#56c27e; --warn:#dba747; --stop:#e37a74;
+    --ok-bg:#15291e; --warn-bg:#2a2214; --stop-bg:#2b1818;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0c1215; --surface:#131c20; --surface-2:#172227;
+  --ink:#e7eef1; --ink-2:#a6b7bf; --ink-3:#798a93;
+  --line:#253238; --line-2:#334249;
+  --accent:#4ec3d2;
+  --s1:#4ec3d2; --s2:#e09a4a;
+  --ok:#56c27e; --warn:#dba747; --stop:#e37a74;
+  --ok-bg:#15291e; --warn-bg:#2a2214; --stop-bg:#2b1818;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--body); font-size:16px; line-height:1.62;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1080px; margin:0 auto; padding:0 20px 72px}
+.col{max-width:68ch}
+h1,h2,h3{font-family:var(--display); font-weight:600; text-wrap:balance; line-height:1.2; margin:0}
+h1{font-size:clamp(2.1rem,5vw,3.1rem); letter-spacing:-.015em}
+h2{font-size:clamp(1.45rem,3vw,1.9rem); margin:0 0 .5rem}
+h3{font-size:1.08rem; font-family:var(--body); font-weight:600; margin:0 0 .35rem}
+p{margin:0 0 1rem}
+a{color:var(--accent)}
+code,kbd{font-family:var(--mono); font-size:.88em}
+strong{font-weight:600}
+
+header{border-bottom:1px solid var(--line); padding:56px 0 38px; margin-bottom:44px}
+.eyebrow{
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-3); margin:0 0 .9rem
+}
+.lede{font-size:1.18rem; color:var(--ink-2); max-width:62ch; margin:1.1rem 0 0}
+.meta{
+  display:flex; flex-wrap:wrap; gap:8px; margin-top:22px;
+  font-family:var(--mono); font-size:.76rem
+}
+.meta span{
+  border:1px solid var(--line-2); border-radius:3px; padding:3px 9px; color:var(--ink-2);
+  background:var(--surface)
+}
+
+section{margin:0 0 56px}
+.secnum{
+  font-family:var(--mono); font-size:.72rem; letter-spacing:.12em; color:var(--ink-3);
+  display:block; margin-bottom:.5rem
+}
+
+.panel{
+  background:var(--surface); border:1px solid var(--line); border-radius:4px;
+  margin:22px 0; overflow:hidden
+}
+.panel-h{
+  padding:12px 16px; border-bottom:1px solid var(--line); background:var(--surface-2);
+  font-family:var(--mono); font-size:.76rem; letter-spacing:.06em; color:var(--ink-2);
+  text-transform:uppercase
+}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse; width:100%; font-size:.9rem}
+th,td{text-align:left; padding:10px 16px; border-bottom:1px solid var(--line); vertical-align:top}
+thead th{
+  font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.07em;
+  color:var(--ink-3); font-weight:500; white-space:nowrap
+}
+tbody tr:last-child td{border-bottom:none}
+td.num,th.num{font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap}
+td.what{font-family:var(--mono); font-size:.82rem; white-space:nowrap}
+
+.chip{
+  display:inline-block; font-family:var(--mono); font-size:.7rem; letter-spacing:.05em;
+  text-transform:uppercase; padding:2px 7px; border-radius:3px; white-space:nowrap; font-weight:500
+}
+.chip.ok{background:var(--ok-bg); color:var(--ok); border:1px solid var(--ok)}
+.chip.warn{background:var(--warn-bg); color:var(--warn); border:1px solid var(--warn)}
+.chip.stop{background:var(--stop-bg); color:var(--stop); border:1px solid var(--stop)}
+
+.pull{
+  border-left:3px solid var(--accent); padding:4px 0 4px 20px; margin:26px 0;
+  font-family:var(--display); font-size:1.26rem; line-height:1.4; color:var(--ink)
+}
+
+pre{
+  margin:0; padding:16px; overflow-x:auto; background:var(--surface); color:var(--ink);
+  border:1px solid var(--line); border-radius:4px;
+  font-family:var(--mono); font-size:.82rem; line-height:1.65
+}
+pre .c{color:var(--ink-3)}
+pre .k{color:var(--accent)}
+
+.grid2{display:grid; grid-template-columns:repeat(auto-fit,minmax(272px,1fr)); gap:16px; margin:22px 0}
+.card{background:var(--surface); border:1px solid var(--line); border-radius:4px; padding:16px 18px}
+.card p{margin:.4rem 0 0; font-size:.9rem; color:var(--ink-2)}
+
+/* chart: two series, direct-labelled, one scale */
+.chart{padding:18px 16px 8px}
+.legend{display:flex; gap:18px; margin-bottom:16px; font-size:.82rem; align-items:center; flex-wrap:wrap}
+.legend i{display:inline-block; width:11px; height:11px; border-radius:2px; margin-right:7px; vertical-align:-1px}
+.row{margin-bottom:14px}
+.row .lab{font-size:.85rem; margin-bottom:5px; color:var(--ink-2); display:flex; justify-content:space-between; gap:12px}
+.row .lab b{font-weight:500; color:var(--ink)}
+.bar{display:flex; align-items:center; gap:9px; margin-bottom:3px}
+.bar .track{flex:1; height:13px; background:var(--surface-2); border:1px solid var(--line); border-radius:2px; overflow:hidden; min-width:0}
+.bar .fill{height:100%; border-radius:1px 2px 2px 1px}
+.bar .v{font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:.78rem; width:4.6em; text-align:right; color:var(--ink-2)}
+.bar .nm{font-family:var(--mono); font-size:.72rem; width:4.3em; color:var(--ink-3)}
+.axis{
+  display:flex; justify-content:space-between; font-family:var(--mono); font-size:.7rem;
+  color:var(--ink-3); border-top:1px solid var(--line); padding-top:6px; margin-top:4px
+}
+.note{font-size:.82rem; color:var(--ink-3); margin:12px 0 0}
+
+ul{margin:0 0 1rem; padding-left:1.15rem}
+li{margin-bottom:.5rem}
+li::marker{color:var(--ink-3)}
+
+footer{border-top:1px solid var(--line); padding-top:26px; font-size:.85rem; color:var(--ink-3)}
+footer a{color:var(--ink-2)}
+hr{border:none; border-top:1px solid var(--line); margin:40px 0}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+@media (max-width:460px){ th,td{padding:9px 12px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="eyebrow">Open Inference Fabric · benchmark suite</p>
+  <h1>oif-bench</h1>
+  <p class="lede">
+    Measure what a GPU can actually do with a model — throughput, power and task quality —
+    on the card in front of you, across precision formats, without root.
+  </p>
+  <div class="meta">
+    <span>Apache-2.0</span><span>vLLM · SGLang · Dynamo</span><span>AMD + NVIDIA</span>
+    <span>rootless: Slurm + Apptainer</span><span>no <code>latest</code> tags</span>
+  </div>
+</header>
+
+<section class="col">
+  <span class="secnum">01 — the question</span>
+  <h2>Which checkpoint should I serve on this card?</h2>
+  <p>
+    You have a GPU. On Hugging Face your model exists as four or five checkpoints — BF16, FP8,
+    NVFP4, MXFP4 — and the cards disagree about what each one costs. The question you actually
+    have is: <strong>on this silicon, which one should I serve, how much throughput does it buy,
+    and how much task quality does it cost?</strong>
+  </p>
+  <p>
+    No public tool answers that, because the answer is three measurements that live in three
+    ecosystems which never touched the same GPU.
+  </p>
+</section>
+
+<section>
+  <div class="panel">
+    <div class="panel-h">what you need to know · what measures it · what that leaves out</div>
+    <div class="scroll"><table>
+      <thead><tr><th>You need to know</th><th>Measured by</th><th>Which says nothing about</th></tr></thead>
+      <tbody>
+        <tr><td>Does it even run on this card?</td><td>nothing, really</td><td>—</td></tr>
+        <tr><td>Tokens/s, TTFT, watts</td><td>AIPerf, GuideLLM, <code>vllm bench serve</code>, LLMPerf, inference-perf</td><td>quality</td></tr>
+        <tr><td>Did quantization break it?</td><td>lm-eval, HELM, the model card</td><td>throughput, power, your GPU</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="col">
+  <span class="secnum">02 — why a vendor chart does not transfer</span>
+  <h2>Format accuracy is specific to the model <em>and</em> the silicon</h2>
+  <p>
+    Both halves of that sentence carry weight. Published post-training results, round-to-nearest,
+    show a five-point spread between models for the same format — and the ordering is not
+    monotone in model size, so you cannot read your model's number off another model's row.
+  </p>
+</section>
+
+<section>
+  <div class="panel">
+    <div class="panel-h">percentage of FP16 quality retained · W4A4, round-to-nearest · MR-GPTQ, ICLR 2026</div>
+    <div class="chart">
+      <div class="legend">
+        <span><i style="background:var(--s1)"></i>NVFP4</span>
+        <span><i style="background:var(--s2)"></i>MXFP4</span>
+        <span style="color:var(--ink-3)">scale starts at 85% to show the gap</span>
+      </div>
+
+      <div class="row">
+        <div class="lab"><b>Llama-3.1-8B-Instruct</b><span>spread 6.7 pts</span></div>
+        <div class="bar"><span class="nm">NVFP4</span><span class="track"><span class="fill" style="width:65.3%;background:var(--s1)"></span></span><span class="v">94.8%</span></div>
+        <div class="bar"><span class="nm">MXFP4</span><span class="track"><span class="fill" style="width:20.7%;background:var(--s2)"></span></span><span class="v">88.1%</span></div>
+      </div>
+
+      <div class="row">
+        <div class="lab"><b>Llama-3.3-70B</b><span>spread 1.8 pts</span></div>
+        <div class="bar"><span class="nm">NVFP4</span><span class="track"><span class="fill" style="width:90.7%;background:var(--s1)"></span></span><span class="v">98.6%</span></div>
+        <div class="bar"><span class="nm">MXFP4</span><span class="track"><span class="fill" style="width:78.7%;background:var(--s2)"></span></span><span class="v">96.8%</span></div>
+      </div>
+
+      <div class="row">
+        <div class="lab"><b>Qwen3-32B</b><span>spread 8.0 pts</span></div>
+        <div class="bar"><span class="nm">NVFP4</span><span class="track"><span class="fill" style="width:98.7%;background:var(--s1)"></span></span><span class="v">99.8%</span></div>
+        <div class="bar"><span class="nm">MXFP4</span><span class="track"><span class="fill" style="width:45.3%;background:var(--s2)"></span></span><span class="v">91.8%</span></div>
+      </div>
+
+      <div class="axis"><span>85%</span><span>90%</span><span>95%</span><span>100% of FP16</span></div>
+      <p class="note">
+        A 32B model keeps more of its quality in NVFP4 than an 8B does, and MXFP4's ordering
+        does not follow size at all. The format did not change; the model did.
+      </p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-h">and the speed benefit depends on the architecture</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Architecture</th><th>Examples</th><th>FP8</th><th>NVFP4 / MXFP4</th></tr></thead>
+      <tbody>
+        <tr><td>Blackwell</td><td class="what">B200, B300, RTX 5090, GB10</td><td><span class="chip ok">native</span></td><td><span class="chip ok">native</span></td></tr>
+        <tr><td>Hopper</td><td class="what">H100, H200</td><td><span class="chip ok">native</span></td><td><span class="chip warn">weight-only</span></td></tr>
+        <tr><td>Ada</td><td class="what">L40S, RTX 4090</td><td><span class="chip ok">native</span></td><td><span class="chip warn">weight-only</span></td></tr>
+        <tr><td>Ampere</td><td class="what">A100, RTX 3090</td><td><span class="chip warn">weight-only</span></td><td><span class="chip warn">weight-only</span></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <p class="col note" style="font-size:.92rem;color:var(--ink-2)">
+    Weight-only still quarters the weight memory, so single-user decode — which is
+    bandwidth-bound — gets most of the benefit anywhere. What you lose off Blackwell is the
+    compute speedup in prefill and batched serving. So a long-prompt agentic workload and a
+    short-prompt chat workload will disagree about whether the format was worth it, on the
+    same GPU. AMD's formats are a separate matrix again, and far less covered by published
+    comparisons — which makes measuring locally matter more, not less.
+  </p>
+</section>
+
+<hr>
+
+<section class="col">
+  <span class="secnum">03 — the harder problem</span>
+  <h2>A wrong number that looks right</h2>
+  <p>
+    A benchmark that crashes is harmless; you notice. The dangerous failure produces a
+    well-formed number, in the expected units, within the expected range, which goes into a
+    table and is never questioned again.
+  </p>
+  <p>
+    This is not a hypothetical we designed against. It is the most common failure in this
+    suite's own campaign logs, in a different disguise every time.
+  </p>
+</section>
+
+<section>
+  <div class="panel">
+    <div class="panel-h">what the report said · what had actually happened</div>
+    <div class="scroll"><table>
+      <thead><tr><th class="num">Run</th><th>The report said</th><th>What had actually happened</th></tr></thead>
+      <tbody>
+        <tr><td class="num">10758</td><td>GSM8K strict <strong>0.162</strong> for a 120B model</td><td>no reasoning parser, so every answer was scored against the chain of thought</td></tr>
+        <tr><td class="num">10777</td><td>AA-LCR accuracy <strong>0.0</strong></td><td><code>--max-model-len 8192</code> against 100k-token prompts: ten HTTP 400s, zero generations</td></tr>
+        <tr><td class="num">10777</td><td>sandbox selftest <strong>passed</strong></td><td>nothing had run</td></tr>
+        <tr><td class="num">10777</td><td>IFBench <strong>0.7</strong></td><td>two of ten answers truncated mid-reasoning, scored as instructions the model failed</td></tr>
+        <tr><td class="num">10799</td><td>engine died on <code>vit_hidden_size</code></td><td><code>--trust-remote-code</code> dropped silently crossing an ssh hop</td></tr>
+        <tr><td class="num">10805</td><td>AA-LCR <strong>0.3</strong></td><td>four of ten items hit a 600 s client timeout and counted as wrong answers</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+  <p class="col" style="color:var(--ink-2)">
+    Every one of those is a number a reader would accept. <code>0.0</code> reads as “this model is
+    bad at long context.” It meant “the server was never asked a question it could answer.”
+    Those two facts are indistinguishable in a results table, and only one of them is about
+    the model.
+  </p>
+</section>
+
+<section class="col">
+  <h3>The field has this at scale, not just us</h3>
+  <p>Four independent findings, from people measuring the measuring tools:</p>
+</section>
+
+<section>
+  <div class="grid2">
+    <div class="card">
+      <span class="chip warn">2.0×</span>
+      <h3 style="margin-top:.6rem">Seven tools, seven definitions</h3>
+      <p>One simulated run yields per-user speed anywhere between <strong>53.2 and 105.5 tokens/s</strong>
+      depending on whose “time per output token” you apply. Four different formulas share three names.</p>
+    </div>
+    <div class="card">
+      <span class="chip warn">21×</span>
+      <h3 style="margin-top:.6rem">The first wave</h3>
+      <p>With an infinite default request rate, every request hits an idle server at once. Reported
+      p99 TTFT <strong>1,105 ms</strong> drops to <strong>53 ms</strong> once that first wave is excluded.
+      It describes a thundering herd, not a loaded server.</p>
+    </div>
+    <div class="card">
+      <span class="chip stop">2,900×</span>
+      <h3 style="margin-top:.6rem">Coordinated omission</h3>
+      <p>Behind a client-side concurrency cap, p99 TTFT reads <strong>39–47 ms</strong> at every offered
+      load — including 150% of capacity. Measured from when each request was <em>due</em>: 2.43 s at
+      90% load, <strong>139 s at 150%</strong>. The printed number never rises.</p>
+    </div>
+    <div class="card">
+      <span class="chip stop">silent</span>
+      <h3 style="margin-top:.6rem">The flag that inverted</h3>
+      <p><code>vllm bench serve --random-range-ratio</code> reversed meaning upstream at v0.8.4. The same
+      command now produces either <code>Uniform[0, len]</code> or exactly <code>len</code> — a 2× workload
+      difference, and the documented cause of a reported cross-tool gap.</p>
+    </div>
+  </div>
+  <p class="col note" style="font-size:.92rem;color:var(--ink-2)">
+    And one worth sitting with: at 98% of a concurrency sweep's measured peak, three four-hour
+    runs all collapsed into a preemption spiral — but a ten-minute benchmark, which is MLPerf's
+    minimum duration, would have seen a healthy server in all seventeen runs. The peak of a
+    sweep is not a plateau. It is the edge of a cliff a closed loop cannot fall off.
+  </p>
+</section>
+
+<section class="col">
+  <p class="pull">A benchmark's first job is to refuse to produce a number it cannot defend.</p>
+  <p>
+    That is the axis this suite is organised around, and as far as we can tell it is not the
+    organising axis of any other. Each guard below exists because its absence cost a run.
+  </p>
+</section>
+
+<section>
+  <div class="panel">
+    <div class="panel-h">what the suite does instead of averaging a failure into a number</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Situation</th><th>Verdict</th><th>What is reported</th></tr></thead>
+      <tbody>
+        <tr><td>Every generation failed</td><td><span class="chip stop">refused</span></td><td>exit 1, <code>scores: {}</code>, the cause named. A dead endpoint must not look like a bad model.</td></tr>
+        <tr><td>Some generations failed</td><td><span class="chip warn">floor</span></td><td>the score, plus “N/M generations failed and count as wrong; the score is a floor”</td></tr>
+        <tr><td>Answer truncated mid-reasoning</td><td><span class="chip warn">floor</span></td><td><code>truncated inside the reasoning span (raise max_tokens)</code> — not a wrong answer</td></tr>
+        <tr><td>Dataset missing</td><td><span class="chip stop">skipped</span></td><td>named and skipped, never scored as zero</td></tr>
+        <tr><td>No separate judge endpoint</td><td><span class="chip warn">not comparable</span></td><td>labelled self-judged, never published as an AA-LCR score</td></tr>
+        <tr><td>Sandbox cannot start</td><td><span class="chip stop">refused</span></td><td>the suite will not run, and the namespace counters are printed in the job log</td></tr>
+        <tr><td>Setting crosses a host boundary</td><td><span class="chip ok">echoed</span></td><td><code>== forwarding: …</code> at submit time, not a mystery three hours later</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="col">
+  <h3>A worked example of the same discipline turned inward</h3>
+  <p>
+    SciCode's sandbox failed four consecutive campaigns with
+    <code>bwrap: Creating new namespace failed: Resource temporarily unavailable</code>. The diagnostic
+    added after the third failure asked bwrap for one namespace at a time, inside the failing job.
+    All seven succeeded, seconds after all seven checks had failed.
+  </p>
+  <p>
+    The namespaces were never refused. <code>RLIMIT_NPROC</code> was being set on the bwrap process
+    itself — and it is counted per real UID across the whole machine, not per process tree. Cap it
+    at 256, and <code>clone()</code> returns <code>EAGAIN</code> the moment that user already owns 256
+    processes, which a node running a vLLM server does. An idle node passed. A loaded one could not.
+  </p>
+  <p>
+    Two hypotheses died there, both ours: not namespace exhaustion, not a policy refusal. The
+    lesson is now written into the code beside the fix — <strong>a diagnostic that does not reproduce
+    the caller's conditions can rule out the truth.</strong>
+  </p>
+</section>
+
+<hr>
+
+<section class="col">
+  <span class="secnum">04 — where it sits</span>
+  <h2>Not a better stopwatch</h2>
+  <p>
+    It uses AIPerf for load generation, deliberately: that comparison has already been won.
+    This is the layer above — the thing that holds one GPU constant, sweeps what you can
+    actually change about a deployment, and reports the result with its failures attached.
+  </p>
+</section>
+
+<section>
+  <div class="panel">
+    <div class="panel-h">the landscape</div>
+    <div class="scroll"><table>
+      <thead><tr><th>Tool</th><th>What it is</th><th>What it does not do</th></tr></thead>
+      <tbody>
+        <tr><td><strong>MLPerf Inference</strong></td><td>The industry standard. Closed division fixes model and dataset; LoadGen enforces arrival schedules with a binomial early-stopping rule.</td><td>Submission-oriented, fixed reference models, so it cannot answer “what about my checkpoint”. Quality is a gate, not a measured trade-off.</td></tr>
+        <tr><td><strong>AIPerf</strong></td><td>The strongest load generator. The only documented coordinated-omission-aware latency metric; matched a known server within 0.5 ms at p50.</td><td>Performance only. Opens every slot at once by default.</td></tr>
+        <tr><td><strong><code>vllm bench serve</code></strong></td><td>Ships with the engine; delivers load reliably to 500 rps.</td><td>Performance only. Its own p99 carried 42–50 ms of client cost at 500 rps, invisible in the output.</td></tr>
+        <tr><td><strong>GuideLLM</strong></td><td>Best statistical hygiene: warmup and cooldown are phases of the measured run, and it refuses a confidence interval the sample cannot support.</td><td>Performance only. Topped out near 400 rps in independent testing.</td></tr>
+        <tr><td><strong>inference-perf</strong></td><td>Config-driven, comparability-focused, ships a converter and documents what cannot be translated.</td><td>Performance only. No warmup exclusion.</td></tr>
+        <tr><td><strong>LLMPerf</strong></td><td>Simple provider comparison.</td><td>Counts tokens with the Llama 2 tokenizer regardless of model: +18% on prose, +31% on code.</td></tr>
+        <tr><td><strong>lm-eval-harness</strong></td><td>The quality workhorse; huge task catalogue.</td><td>No performance, no power, no hardware awareness. Ships neither SciCode nor IFBench.</td></tr>
+        <tr><td><strong>Artificial Analysis</strong></td><td>Broad, current, public leaderboards.</td><td>Hosted endpoints. You cannot choose the GPU, engine version or checkpoint format — the whole question here.</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section class="col">
+  <h3>Three layers, in this order</h3>
+  <p>Because a score from a broken server is worse than no score.</p>
+</section>
+
+<section>
+  <div class="grid2">
+    <div class="card">
+      <span class="chip ok">seconds</span>
+      <h3 style="margin-top:.6rem">1 · Functionality</h3>
+      <p>Chat, streaming, determinism, vision, tool calling, long context. Catches serving
+      misconfiguration before it becomes a quality number.</p>
+    </div>
+    <div class="card">
+      <span class="chip ok">minutes</span>
+      <h3 style="margin-top:.6rem">2 · Performance</h3>
+      <p>AIPerf for throughput, prefill rate, TTFT, TPOT and E2E at p50/p90/p99. GPU busy, VRAM,
+      board power, temperature and clocks sampled from sysfs at 2 Hz — so, tokens per joule.</p>
+    </div>
+    <div class="card">
+      <span class="chip ok">hours</span>
+      <h3 style="margin-top:.6rem">3 · Quality</h3>
+      <p>IFBench (83 rule-based verifiers), SciCode (generated code executed against reference
+      tests in a bubblewrap sandbox), AA-LCR v1.1 (100k-token documents), through the same
+      endpoint and engine build.</p>
+    </div>
+  </div>
+</section>
+
+<hr>
+
+<section class="col">
+  <span class="secnum">05 — running it</span>
+  <h2>Quickstart</h2>
+  <p>
+    Python 3.9+, a container runtime (Docker, or Apptainer for rootless clusters), and a GPU with
+    its vendor driver. No root is required on the cluster path.
+  </p>
+</section>
+
+<section>
+<pre><span class="c"># 1. datasets, on a machine with network access</span>
+python3 bench/fetch_data.py ~/oifbench/benchdata
+
+<span class="c"># 2. check the sandbox can start before trusting any SciCode number</span>
+python3 bench/sandbox.py selftest
+
+<span class="c"># 3. what can run here, and why each absent benchmark cannot</span>
+python3 bench/suite.py <span class="k">--list</span>
+
+<span class="c"># 4. a 25-minute smoke run: a check, not a result</span>
+./oif-bench <span class="k">--profile</span> quick <span class="k">--models</span> <span class="k">"Qwen/Qwen3-0.6B"</span>
+
+<span class="c"># 5. two precision formats, one GPU, one engine build</span>
+./oif-bench <span class="k">--profile</span> full <span class="k">--models</span> <span class="k">"&lt;id-nvfp4&gt; &lt;id-fp8&gt;"</span>
+./oif-bench quality <span class="k">--profile</span> quality-suite <span class="k">--models</span> <span class="k">"&lt;id-nvfp4&gt; &lt;id-fp8&gt;"</span>
+</pre>
+  <p class="col note" style="font-size:.92rem;color:var(--ink-2);margin-top:18px">
+    The two formats share the card, the engine, the flags, the seed and the token budget, so the
+    report rows are directly comparable. <strong>The subtraction between those rows is the
+    deliverable.</strong> The absolute numbers belong to your node; the difference between two
+    rows of the same report is what transfers.
+  </p>
+</section>
+
+<section class="col">
+  <span class="secnum">06 — limits</span>
+  <h2>What this is not</h2>
+  <p>Stated plainly, because a benchmark that oversells itself is the thing this page argues against.</p>
+  <ul>
+    <li><strong>Not an MLPerf submission.</strong> No LoadGen, no closed-division equivalence proof, no official standing.</li>
+    <li><strong>Not a leaderboard.</strong> It measures your hardware. Two reports compare only if their headers say so — which is why every report carries image digests, engine arguments, driver, power cap, clocks and start temperature.</li>
+    <li><strong>Not complete.</strong> Terminal-Bench 2.1, DeepSWE v1.1, NL2Repo and Agents' Last Exam need one container per task and cannot run rootless without a subuid range. <code>suite.py --list</code> names each one and the reason.</li>
+  </ul>
+  <h3 style="margin-top:1.6rem">Known gaps</h3>
+  <ul>
+    <li>A format-vs-format delta table with a noise verdict is <strong>not built</strong>; the noise verdict today covers serving-stack pairs. Compare format rows by hand.</li>
+    <li>Detecting whether this GPU runs a checkpoint's format <strong>natively or on a weight-only fallback</strong> is not built — and a silent fallback is exactly the kind of well-formed wrong answer the rest of the suite exists to prevent.</li>
+    <li>KV-cache precision is a separate axis from weight precision and is not swept. It matters more: on Llama-3.3-70B, MMLU with an FP8 KV cache is ~82.5, NVFP4 ~81.9, MXFP4 ~77.8.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>
+    Part of <a href="https://github.com/openinferencefabric/oif">Open Inference Fabric</a>. Apache-2.0.
+    Measurement method, metric by metric, in <code>docs/METHOD.md</code>; the argument on this page in
+    <code>docs/WHY.md</code>; the precision comparison in <code>docs/PRECISION.md</code>.
+  </p>
+  <p style="margin-top:14px">
+    Sources for the independent findings quoted above: “LLM Inference Benchmarks: Seven Stopwatches,
+    One Server” (2026); “Four LLM load generators against a server with known timing” (2026);
+    inference-perf, “Comparing Results Across Benchmarking Tools”; MR-GPTQ, ICLR 2026;
+    Schroeder, Wierman &amp; Harchol-Balter, “Open Versus Closed” (NSDI 2006); Bronson et al.,
+    “Metastable Failures in Distributed Systems” (HotOS 2021).
+  </p>
+</footer>
+
+</div>
+</body>
+</html>
