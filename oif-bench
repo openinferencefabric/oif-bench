@@ -1,0 +1,14 @@
+#!/bin/bash
+# oif-bench - measure what a GPU can do with a model: throughput, power and task quality,
+# across precision formats, on the card in front of you.
+#
+#   ./oif-bench --profile quick --models "Qwen/Qwen3-0.6B"     a 25-minute smoke run
+#   ./oif-bench --profile full  --models "<id-a> <id-b>"       the comparable result
+#   ./oif-bench quality --profile quality-suite --models "<id>"
+#   ./oif-bench report <run-dir>                               rebuild a report
+#   ./oif-bench help
+#
+# A thin wrapper so the entry point is the repository, not a script inside it.
+set -euo pipefail
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+exec "$HERE/bench/oif-bench.sh" "$@"
