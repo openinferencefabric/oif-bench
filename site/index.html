@@ -298,6 +298,7 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent); outline-o
         <tr><td class="num">10777</td><td>IFBench <strong>0.7</strong></td><td>two of ten answers truncated mid-reasoning, scored as instructions the model failed</td></tr>
         <tr><td class="num">10799</td><td>engine died on <code>vit_hidden_size</code></td><td><code>--trust-remote-code</code> dropped silently crossing an ssh hop</td></tr>
         <tr><td class="num">10805</td><td>AA-LCR <strong>0.3</strong></td><td>four of ten items hit a 600 s client timeout and counted as wrong answers</td></tr>
+        <tr><td class="num">10880</td><td>IFBench <strong>0.7</strong>, a third time</td><td>the same two of ten truncated at 4096, at 16384 and at 32768 tokens — an 8× budget that changed nothing, so not a budget problem</td></tr>
       </tbody>
     </table></div>
   </div>
@@ -396,6 +397,20 @@ a:focus-visible,summary:focus-visible{outline:2px solid var(--accent); outline-o
     Two hypotheses died there, both ours: not namespace exhaustion, not a policy refusal. The
     lesson is now written into the code beside the fix — <strong>a diagnostic that does not reproduce
     the caller's conditions can rule out the truth.</strong>
+  </p>
+  <p>
+    The cap now applies inside the sandbox, where the UID's process count starts near zero and the
+    limit bounds what the sandbox itself forks. On the next campaign the selftest returned
+    <span class="chip ok">7/7</span> with the engine already serving on the node — the loaded
+    condition that had produced the failure — and SciCode scored for the first time in five attempts:
+    <strong>0.2</strong> main-problem and <strong>0.2881</strong> sub-problem resolve rate over 59
+    scored sub-problems, still printed as a floor because one generation truncated.
+  </p>
+  <p class="muted">
+    Four campaigns refused to publish a number. The fifth published one. That is the suite working as
+    designed, in both directions. <em>That fifth campaign is still running as this page is written
+    (2026-12-11): long-context reasoning and the throughput sweep have not reported yet, and the
+    figures above are the quality phase only.</em>
   </p>
 </section>
 
