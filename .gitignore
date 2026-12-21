@@ -5,3 +5,4 @@ __pycache__/
 runs/
 benchdata/
 .env
+graphify-out/
